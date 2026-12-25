@@ -530,13 +530,13 @@ export const ActivityPlayer: React.FC<ActivityPlayerProps> = ({
             <div>
               <div className="text-sm font-semibold text-slate-400">Score</div>
               <div className="text-3xl font-black text-sky-400">
-                {finalScore?.total_score || 85}
+                {finalScore?.total_score ?? "–"}
               </div>
             </div>
             <div>
               <div className="text-sm font-semibold text-slate-400">Accuracy</div>
               <div className="text-3xl font-black text-emerald-400">
-                {finalScore?.accuracy_rate || 100}%
+                {finalScore?.accuracy_rate != null ? `${finalScore.accuracy_rate}%` : "–"}
               </div>
             </div>
           </div>

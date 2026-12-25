@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/authContext";
 import { Navbar } from "@/components/ui/Navbar";
 import { VoiceButton } from "@/components/elderly/VoiceButton";
-import { Message, Conversation, ApiKeyStatus } from "@/types";
+import { AssistantStatus, Conversation, Message } from "@/types";
 import { apiClient } from "@/lib/api";
 import {
   Send,
@@ -26,9 +26,6 @@ import {
   Radio,
   Paperclip,
   FileText,
-  Key,
-  CheckCircle2,
-  AlertCircle,
   UploadCloud,
   ImageIcon,
 } from "lucide-react";
@@ -65,12 +62,7 @@ export default function AssistantPage() {
   const [isDraggingOver, setIsDraggingOver] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Gemini API Key State
-  const [apiKeyStatus, setApiKeyStatus] = useState<ApiKeyStatus | null>(null);
-  const [apiKeyModalOpen, setApiKeyModalOpen] = useState(false);
-  const [apiKeyInput, setApiKeyInput] = useState("");
-  const [isSavingKey, setIsSavingKey] = useState(false);
-  const [keyMessage, setKeyMessage] = useState<{ text: string; isError: boolean } | null>(null);
+  const [status, setStatus] = useState<AssistantStatus | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const patientId = user?.patient_profile?.id;
@@ -110,7 +102,7 @@ export default function AssistantPage() {
     }
   };
 
-  // Load Conversation & API Key Status
+  // Load the conversation and find out whether the AI is connected
   useEffect(() => {
     const initConversation = async () => {
       if (!patientId) return;
@@ -122,8 +114,8 @@ export default function AssistantPage() {
         console.error("Failed to load conversation:", e);
       }
       try {
-        const keyRes = await apiClient.get<ApiKeyStatus>(`/patients/${patientId}/assistant/api-key`);
-        setApiKeyStatus(keyRes.data);
+        const statusRes = await apiClient.get<AssistantStatus>(`/patients/${patientId}/assistant/status`);
+        setStatus(statusRes.data);
       } catch (e) {
         console.error("Failed to fetch API key status:", e);
       }
@@ -152,29 +144,6 @@ export default function AssistantPage() {
       });
     };
     reader.readAsDataURL(file);
-  };
-
-  const handleSaveApiKey = async () => {
-    if (!apiKeyInput.trim() || !patientId) return;
-    setIsSavingKey(true);
-    setKeyMessage(null);
-    try {
-      const res = await apiClient.post<ApiKeyStatus>(
-        `/patients/${patientId}/assistant/api-key`,
-        { api_key: apiKeyInput.trim() }
-      );
-      setApiKeyStatus(res.data);
-      if (res.data.is_valid) {
-        setKeyMessage({ text: "API Key verified successfully! Gemini 2.0 Live is connected.", isError: false });
-        setTimeout(() => setApiKeyModalOpen(false), 1600);
-      } else {
-        setKeyMessage({ text: res.data.status_detail || "Google rejected this key. Check that it starts with AIzaSy...", isError: true });
-      }
-    } catch (e: any) {
-      setKeyMessage({ text: e.response?.data?.message || "Failed to configure key.", isError: true });
-    } finally {
-      setIsSavingKey(false);
-    }
   };
 
   const handleSendMessage = async (textToSend?: string) => {
@@ -324,7 +293,7 @@ export default function AssistantPage() {
               {/* Mode Selector */}
               <div className="flex items-center gap-2">
                 <span className="text-xs font-bold uppercase tracking-wider text-slate-400 mr-1 hidden sm:inline">
-                  AI Mode:
+                  Answers:
                 </span>
                 <div className="flex items-center bg-slate-950 p-1 rounded-2xl border border-slate-800">
                   <button
@@ -337,7 +306,7 @@ export default function AssistantPage() {
                     }`}
                   >
                     <Zap className="w-4 h-4" />
-                    <span>Gemini 3.8 Live</span>
+                    <span>Short answers</span>
                   </button>
                   <button
                     type="button"
@@ -349,7 +318,7 @@ export default function AssistantPage() {
                     }`}
                   >
                     <Brain className="w-4 h-4 text-purple-200" />
-                    <span>Extended Thinking</span>
+                    <span>Detailed answers</span>
                   </button>
                 </div>
               </div>
@@ -374,23 +343,11 @@ export default function AssistantPage() {
                 <span>{talkAloud ? "Talk Aloud: ON" : "Talk Aloud: OFF"}</span>
               </button>
 
-              {/* Gemini API Key Configuration Pill */}
-              <button
-                type="button"
-                onClick={() => {
-                  setKeyMessage(null);
-                  setApiKeyModalOpen(true);
-                }}
-                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-2xl text-xs sm:text-sm font-bold border transition cursor-pointer ${
-                  apiKeyStatus?.is_valid
-                    ? "bg-emerald-950/80 border-emerald-500 text-emerald-300"
-                    : "bg-amber-950/80 border-amber-500 text-amber-300 hover:bg-amber-900"
-                }`}
-                title={apiKeyStatus?.status_detail || "Configure Google Gemini API Key"}
-              >
-                <Key className="w-4 h-4" />
-                <span>{apiKeyStatus?.is_valid ? "API Connected" : "Set Gemini Key"}</span>
-              </button>
+              {status && !status.ai_connected && (
+                <span className="px-3.5 py-1.5 rounded-2xl text-xs sm:text-sm font-bold border bg-amber-950/80 border-amber-500 text-amber-300">
+                  Simple answers only
+                </span>
+              )}
 
               {/* Global Stop Speaking Button (Shown when TTS is active) */}
               {isSpeaking && (
@@ -511,8 +468,7 @@ export default function AssistantPage() {
               const modelLabel =
                 m.active_model ||
                 m.tool_calls?.active_model ||
-                (activeMode === "extended" ? "Gemini 3.8 Live Extended Thinking" : "Gemini 3.8 Live");
-              const thinkingTrace = m.thinking_trace || m.tool_calls?.thinking_trace;
+                "Assistant";
               const attachmentDataUrl = m.attachment_data_url || m.tool_calls?.attachment?.data_url;
               const attachmentName = m.attachment_name || m.tool_calls?.attachment?.name;
               const attachmentType = m.attachment_type || m.tool_calls?.attachment?.type;
@@ -542,17 +498,6 @@ export default function AssistantPage() {
                       <div className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider mb-2 text-sky-300">
                         <Sparkles className="w-3.5 h-3.5" />
                         <span>{modelLabel}</span>
-                      </div>
-                    )}
-
-                    {/* Thinking Trace (if Extended Thinking) */}
-                    {!isUser && thinkingTrace && (
-                      <div className="mb-3 p-3 rounded-xl bg-purple-950/40 border border-purple-800/60 text-xs text-purple-200">
-                        <div className="font-bold flex items-center gap-1.5 mb-1 text-purple-300">
-                          <Brain className="w-3.5 h-3.5" />
-                          <span>Extended Reasoning Trace:</span>
-                        </div>
-                        <p className="whitespace-pre-line leading-relaxed">{thinkingTrace}</p>
                       </div>
                     )}
 
@@ -723,7 +668,7 @@ export default function AssistantPage() {
             <div className="flex items-center gap-2">
               <span className="w-3 h-3 rounded-full bg-emerald-400 animate-ping" />
               <span className="text-sm font-bold uppercase tracking-wider text-emerald-400">
-                Gemini Live Voice Active
+                Voice conversation
               </span>
             </div>
             <div className="flex items-center gap-2">
@@ -830,104 +775,6 @@ export default function AssistantPage() {
             >
               Close & Return to Chat
             </button>
-          </div>
-        </div>
-      )}
-
-      {/* Gemini API Key Configuration Modal */}
-      {apiKeyModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-lg w-full p-6 shadow-2xl animate-fade-in">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-800 mb-4">
-              <div className="flex items-center gap-2.5 text-white font-black text-lg">
-                <Key className="w-5 h-5 text-sky-400" />
-                <span>Google Gemini API Configuration</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setApiKeyModalOpen(false)}
-                className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <p className="text-slate-300 text-sm mb-4 leading-relaxed">
-              Connect CogniCare to live <strong>Google Gemini 2.0 Flash</strong> for real-time generative responses.
-            </p>
-
-            <div className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 mb-4 text-xs space-y-2 text-slate-300">
-              <div className="flex items-center justify-between font-bold">
-                <span className="text-slate-400">Current Status:</span>
-                <span className={apiKeyStatus?.is_valid ? "text-emerald-400" : "text-amber-400"}>
-                  {apiKeyStatus?.is_valid ? "● Live AI Connected" : "○ Local Offline Engine"}
-                </span>
-              </div>
-              {apiKeyStatus?.masked_key && (
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-400">Key:</span>
-                  <span className="font-mono text-slate-300">{apiKeyStatus.masked_key}</span>
-                </div>
-              )}
-              <div className="text-[11px] text-slate-400 pt-1 border-t border-slate-800">
-                {apiKeyStatus?.status_detail}
-              </div>
-            </div>
-
-            <div className="mb-4">
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
-                Enter Gemini API Key (starts with AIzaSy...)
-              </label>
-              <input
-                type="password"
-                value={apiKeyInput}
-                onChange={(e) => setApiKeyInput(e.target.value)}
-                placeholder="AIzaSy..."
-                className="w-full bg-slate-950 border border-slate-800 focus:border-sky-500 rounded-xl px-4 py-3 text-white font-mono text-sm focus:outline-none"
-              />
-              <p className="text-[11px] text-slate-500 mt-2">
-                Get a free API key at{" "}
-                <a
-                  href="https://aistudio.google.com/app/apikey"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-sky-400 underline hover:text-sky-300"
-                >
-                  aistudio.google.com/app/apikey
-                </a>
-              </p>
-            </div>
-
-            {keyMessage && (
-              <div
-                className={`p-3 rounded-xl mb-4 text-xs font-medium flex items-center gap-2 ${
-                  keyMessage.isError
-                    ? "bg-rose-950/70 border border-rose-800 text-rose-300"
-                    : "bg-emerald-950/70 border border-emerald-800 text-emerald-300"
-                }`}
-              >
-                {keyMessage.isError ? <AlertCircle className="w-4 h-4 flex-shrink-0" /> : <CheckCircle2 className="w-4 h-4 flex-shrink-0" />}
-                <span>{keyMessage.text}</span>
-              </div>
-            )}
-
-            <div className="flex items-center justify-end gap-3 pt-2">
-              <button
-                type="button"
-                onClick={() => setApiKeyModalOpen(false)}
-                className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-bold transition"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleSaveApiKey}
-                disabled={!apiKeyInput.trim() || isSavingKey}
-                className="px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white text-sm font-bold transition flex items-center gap-2 shadow-lg shadow-sky-900/40"
-              >
-                {isSavingKey ? "Verifying..." : "Verify & Save Key"}
-              </button>
-            </div>
           </div>
         </div>
       )}

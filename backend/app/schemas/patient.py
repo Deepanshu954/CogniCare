@@ -98,7 +98,7 @@ class PatientSummaryResponse(BaseModel):
     total_medications: int
     today_reminders_count: int
     today_completed_reminders: int
-    adherence_percentage: float
+    adherence_percentage: Optional[float] = None  # None: no reminders today
     open_alerts_count: int
     last_activity_date: Optional[str] = None
     status: str  # EXCELLENT, ATTENTION_NEEDED, CRITICAL_ALERT

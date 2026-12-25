@@ -21,7 +21,7 @@ export const TrendChart: React.FC<TrendChartProps> = ({ data }) => {
   if (!data || data.length === 0) {
     return (
       <div className="h-64 flex items-center justify-center text-slate-500 text-sm">
-        No longitudinal data points available yet.
+        No exercises in the last 30 days.
       </div>
     );
   }

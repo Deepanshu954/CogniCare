@@ -80,7 +80,7 @@ def test_cognitive_activity_session_and_scoring(client):
     overview = overview_res.json()
     assert overview["total_sessions_completed"] == 1
     assert overview["current_composite_score"] > 0
-    assert "Memory Recall" in overview["category_scores"]
+    assert list(overview["category_scores"].values()) == [comp_data["total_score"]]
 
     # 7. Fetch Cognitive Trends
     trends_res = client.get(

@@ -4,14 +4,16 @@ from pydantic import BaseModel, ConfigDict
 
 
 class ReportMetricsSnapshot(BaseModel):
-    adherence_percentage: float
+    # None: nothing was recorded in this period.
+    adherence_percentage: Optional[float] = None
     total_reminders_scheduled: int
     reminders_acknowledged: int
-    cognitive_composite_score: float
+    cognitive_composite_score: Optional[float] = None
     cognitive_sessions_completed: int
-    average_accuracy_percentage: float
-    average_latency_ms: int
+    average_accuracy_percentage: Optional[float] = None
+    average_latency_ms: Optional[int] = None
     alerts_triggered_count: int
+    alerts_unresolved_count: int = 0
     sos_events_count: int
 
 

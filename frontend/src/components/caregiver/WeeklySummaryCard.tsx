@@ -27,8 +27,7 @@ export const WeeklySummaryCard: React.FC<WeeklySummaryCardProps> = ({
         <FileText className="w-12 h-12 text-slate-500 mx-auto mb-3" />
         <h3 className="text-xl font-bold text-white mb-2">No Reports Generated Yet</h3>
         <p className="text-sm text-slate-400 mb-6 max-w-md mx-auto">
-          Generate an AI-assisted weekly report compiling routine adherence, cognitive trends,
-          and safety events into an executive clinical summary.
+          Create a summary of the last seven days: reminders, exercises and alerts.
         </p>
         <button
           onClick={onGenerateNew}
@@ -51,7 +50,7 @@ export const WeeklySummaryCard: React.FC<WeeklySummaryCardProps> = ({
         <div>
           <div className="flex items-center gap-2 text-indigo-400 text-xs font-bold uppercase tracking-wider mb-1">
             <Sparkles className="w-4 h-4" />
-            <span>AI Caregiver Weekly Summary</span>
+            <span>Weekly summary</span>
           </div>
           <h2 className="text-2xl font-bold text-white">
             Report: {report.period_start} to {report.period_end}
@@ -82,17 +81,17 @@ export const WeeklySummaryCard: React.FC<WeeklySummaryCardProps> = ({
         <div className="bg-slate-800/60 p-4 rounded-xl border border-slate-700/60">
           <span className="block text-xs text-slate-400 font-medium">Adherence Rate</span>
           <span className="text-2xl font-black text-emerald-400">
-            {metrics.adherence_percentage || 100}%
+            {metrics.adherence_percentage != null ? `${metrics.adherence_percentage}%` : "–"}
           </span>
           <span className="text-[11px] text-slate-500 block mt-0.5">
-            {metrics.reminders_acknowledged || 0} / {metrics.total_reminders_scheduled || 0} on time
+            {metrics.reminders_acknowledged || 0} / {metrics.total_reminders_scheduled || 0} confirmed
           </span>
         </div>
 
         <div className="bg-slate-800/60 p-4 rounded-xl border border-slate-700/60">
           <span className="block text-xs text-slate-400 font-medium">Cognitive Score</span>
           <span className="text-2xl font-black text-sky-400">
-            {metrics.cognitive_composite_score || 85}/100
+            {metrics.cognitive_composite_score != null ? `${metrics.cognitive_composite_score}/100` : "–"}
           </span>
           <span className="text-[11px] text-slate-500 block mt-0.5">
             {metrics.cognitive_sessions_completed || 0} exercises completed
@@ -102,10 +101,10 @@ export const WeeklySummaryCard: React.FC<WeeklySummaryCardProps> = ({
         <div className="bg-slate-800/60 p-4 rounded-xl border border-slate-700/60">
           <span className="block text-xs text-slate-400 font-medium">Reaction Latency</span>
           <span className="text-2xl font-black text-indigo-300">
-            {metrics.average_latency_ms || 1700}ms
+            {metrics.average_latency_ms != null ? `${metrics.average_latency_ms} ms` : "–"}
           </span>
           <span className="text-[11px] text-slate-500 block mt-0.5">
-            Accuracy: {metrics.average_accuracy_percentage || 85}%
+            Accuracy: {metrics.average_accuracy_percentage != null ? `${metrics.average_accuracy_percentage}%` : "–"}
           </span>
         </div>
 
@@ -123,7 +122,7 @@ export const WeeklySummaryCard: React.FC<WeeklySummaryCardProps> = ({
       {/* AI Narrative Section */}
       <div className="bg-slate-800/40 p-6 rounded-2xl border border-slate-700/60">
         <h4 className="text-sm font-bold uppercase tracking-wider text-slate-400 mb-3">
-          Clinical Insights & Narrative Evaluation
+          Summary
         </h4>
         <div className="text-slate-200 text-sm leading-relaxed whitespace-pre-line space-y-2">
           {report.ai_narrative_summary}

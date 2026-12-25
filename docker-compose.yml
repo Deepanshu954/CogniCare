@@ -26,14 +26,13 @@ services:
     ports:
       - "${PORT:-8000}:8000"
     environment:
-      - APP_ENV=${APP_ENV:-production}
+      - APP_ENV=${APP_ENV:-development}
       - DEBUG=${DEBUG:-false}
       - DATABASE_URL=${DATABASE_URL:-postgresql://cognicare:cognicare_secure_pass@db:5432/cognicare_db}
-      - SECRET_KEY=${SECRET_KEY:-cognicare-super-secure-production-ready-secret-key-32-chars-min}
+      - SECRET_KEY=${SECRET_KEY:-}
       - RATE_LIMIT_ENABLED=${RATE_LIMIT_ENABLED:-true}
       - USE_MOCK_AI=${USE_MOCK_AI:-false}
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
-      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
       - BACKEND_CORS_ORIGINS=["http://localhost:3000","http://127.0.0.1:3000","http://localhost:8000"]
     volumes:
       - ./uploads:/app/uploads

@@ -77,7 +77,7 @@ export interface PatientSummary {
   total_medications: number;
   today_reminders_count: number;
   today_completed_reminders: number;
-  adherence_percentage: number;
+  adherence_percentage: number | null; // null: no reminders today
   open_alerts_count: number;
   status: "EXCELLENT" | "ATTENTION_NEEDED" | "CRITICAL_ALERT";
 }
@@ -166,12 +166,12 @@ export interface ActivitySession {
 }
 
 export interface CognitiveOverview {
-  current_composite_score: number;
-  baseline_score: number;
+  current_composite_score: number | null;
+  baseline_score: number | null;
   total_sessions_completed: number;
-  recent_accuracy_rate: number;
-  recent_avg_latency_ms: number;
-  trend_direction: "STABLE" | "IMPROVING" | "VARIABLE" | "DECLINING";
+  recent_accuracy_rate: number | null;
+  recent_avg_latency_ms: number | null;
+  trend_direction: "STABLE" | "IMPROVING" | "VARIABLE" | null; // null: fewer than five sessions
   category_scores: Record<string, number>;
 }
 
@@ -242,7 +242,6 @@ export interface Message {
   role: "USER" | "ASSISTANT" | "SYSTEM";
   content: string;
   active_model?: string;
-  thinking_trace?: string;
   tool_calls?: any;
   attachment_url?: string;
   attachment_name?: string;
@@ -251,12 +250,9 @@ export interface Message {
   created_at: string;
 }
 
-export interface ApiKeyStatus {
-  is_configured: boolean;
-  is_valid: boolean;
-  masked_key?: string;
+export interface AssistantStatus {
+  ai_connected: boolean;
   active_model: string;
-  status_detail: string;
 }
 
 export interface Conversation {

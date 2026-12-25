@@ -41,6 +41,7 @@ export default function CaregiverDashboardPage() {
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [medications, setMedications] = useState<Medication[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   // New Medication Modal state
   const [showAddMed, setShowAddMed] = useState(false);
@@ -72,12 +73,15 @@ export default function CaregiverDashboardPage() {
       }
     } catch (e) {
       console.error("Failed to load patients list:", e);
+      setLoadFailed(true);
       setIsLoading(false);
     }
   };
 
   const loadPatientData = async (patId: string) => {
     setIsLoading(true);
+    setLoadFailed(false);
+    setSummary(null); // never show one patient's numbers under another name
     try {
       const [sumRes, overRes, trendRes, alertRes, medRes] = await Promise.all([
         apiClient.get<PatientSummary>(`/patients/${patId}/summary`),
@@ -94,6 +98,7 @@ export default function CaregiverDashboardPage() {
       setMedications(medRes.data);
     } catch (e) {
       console.error("Error loading patient data:", e);
+      setLoadFailed(true);
     } finally {
       setIsLoading(false);
     }
@@ -174,6 +179,16 @@ export default function CaregiverDashboardPage() {
           </div>
         </div>
 
+        {!summary ? (
+          <p role="status" className="rounded-2xl border border-slate-700 bg-slate-900 p-6 text-slate-200">
+            {loadFailed
+              ? "The data could not be loaded, so this page cannot say how things are. Please try again."
+              : isLoading
+              ? "Loading…"
+              : "No patient is linked to your account yet."}
+          </p>
+        ) : (
+          <>
         {/* Patient Status Ribbon */}
         {selectedPatient && <PatientHeader patient={selectedPatient} summary={summary || undefined} />}
 
@@ -192,14 +207,14 @@ export default function CaregiverDashboardPage() {
             </div>
 
             <AdherenceGauge
-              percentage={summary?.adherence_percentage || 100}
+              percentage={summary?.adherence_percentage ?? null}
               completed={summary?.today_completed_reminders || 0}
               total={summary?.today_reminders_count || 0}
             />
 
             <div className="text-center pt-2 border-t border-slate-800/80">
               <span className="text-xs text-slate-400">
-                Missed critical care triggers automated caregiver escalation.
+                Counts the reminders that were confirmed today.
               </span>
             </div>
           </div>
@@ -213,11 +228,11 @@ export default function CaregiverDashboardPage() {
                   <span>Cognitive Performance Trends</span>
                 </h3>
                 <p className="text-xs text-slate-400">
-                  Longitudinal composite score (0-100) compared with 30-day baseline.
+                  Scores from 0 to 100, compared with the average of the last 30 days.
                 </p>
               </div>
 
-              {overview && (
+              {overview?.trend_direction && (
                 <span
                   className={`text-xs font-bold px-3 py-1 rounded-full uppercase ${
                     overview.trend_direction === "IMPROVING"
@@ -227,7 +242,11 @@ export default function CaregiverDashboardPage() {
                       : "bg-sky-500/20 text-sky-400"
                   }`}
                 >
-                  {overview.trend_direction}
+                  {overview.trend_direction === "IMPROVING"
+                    ? "Higher than usual"
+                    : overview.trend_direction === "VARIABLE"
+                    ? "Lower than usual"
+                    : "As usual"}
                 </span>
               )}
             </div>
@@ -242,10 +261,13 @@ export default function CaregiverDashboardPage() {
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-md">
             <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
               <Activity className="w-5 h-5 text-indigo-400" />
-              <span>Cognitive Domain Breakdown</span>
+              <span>Average by Exercise Type</span>
             </h3>
 
             <div className="space-y-3">
+              {overview && overview.total_sessions_completed === 0 && (
+                <p className="text-sm text-slate-400">No exercises in the last 30 days.</p>
+              )}
               {overview &&
                 Object.entries(overview.category_scores).map(([cat, score]) => (
                   <div key={cat} className="space-y-1">
@@ -395,6 +417,8 @@ export default function CaregiverDashboardPage() {
               </form>
             </div>
           </div>
+        )}
+          </>
         )}
       </main>
     </div>

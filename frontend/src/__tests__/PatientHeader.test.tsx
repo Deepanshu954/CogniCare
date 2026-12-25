@@ -8,8 +8,9 @@ describe("PatientHeader Component", () => {
   it("renders default fallback when patient and summary are empty", () => {
     render(<PatientHeader />);
     expect(screen.getByText("Patient")).toBeDefined();
-    expect(screen.getByText("All Systems Normal")).toBeDefined();
-    expect(screen.getByText("100%")).toBeDefined();
+    expect(screen.getByText("No data")).toBeDefined();
+    expect(screen.queryByText("100%")).toBeNull();
+    expect(screen.getAllByText("–").length).toBeGreaterThan(0);
   });
 
   it("renders patient details and summary stats properly", () => {

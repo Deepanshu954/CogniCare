@@ -2,6 +2,7 @@ import os
 # Ensure test suite runs in isolated in-memory SQLite regardless of local .env configuration
 os.environ["DATABASE_URL"] = "sqlite:///:memory:"
 os.environ["APP_ENV"] = "testing"
+os.environ["GEMINI_API_KEY"] = ""  # tests never call Google
 
 import pytest
 from fastapi.testclient import TestClient
@@ -31,6 +32,14 @@ def clean_db():
     Base.metadata.create_all(bind=test_engine)
     yield
     Base.metadata.drop_all(bind=test_engine)
+
+
+@pytest.fixture
+def db_session(clean_db):
+    """Direct access to the same database, to set up data that the API cannot create."""
+    session = TestingSessionLocal()
+    yield session
+    session.close()
 
 
 @pytest.fixture

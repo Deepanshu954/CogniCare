@@ -86,3 +86,8 @@ uploads/documents/*
 
 .vercel
 .env*
+
+# Agent working notes and coursework packs
+.ai/
+.agent_memory/
+*.tsbuildinfo
