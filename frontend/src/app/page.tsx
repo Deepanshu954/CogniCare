@@ -45,7 +45,7 @@ export default function LandingPage() {
       <main className="flex-1 max-w-7xl mx-auto px-4 sm:px-8 py-12 sm:py-20 flex flex-col items-center text-center justify-center">
         <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-sky-500/10 border border-sky-400/30 text-sky-400 text-sm font-bold mb-6">
           <Sparkles className="w-4 h-4" />
-          <span>Independent Capstone • AI-Powered Cognitive Care Platform</span>
+          <span>Daily care for older people and their families</span>
         </div>
 
         <h1 className="text-4xl sm:text-6xl lg:text-7xl font-black text-white tracking-tight max-w-4xl leading-tight mb-6">
@@ -95,7 +95,7 @@ export default function LandingPage() {
             </button>
           </div>
           <p className="text-xs text-slate-500 mt-3">
-            Pre-loaded with verified demo data, active medication schedules, and 14 days of cognitive trends.
+            Both accounts are filled with invented demo data.
           </p>
         </div>
 
@@ -117,7 +117,7 @@ export default function LandingPage() {
             </div>
             <h3 className="text-xl font-bold text-white mb-2">Care & Adherence Automation</h3>
             <p className="text-slate-400 text-sm leading-relaxed">
-              Automated daily medication schedules, hydration prompts, and instant escalation rules that notify family if critical care is unacknowledged.
+              Daily medicines and routines as large cards. One tap confirms a card or moves it by 15 minutes, and the caregiver sees the result.
             </p>
           </div>
 
@@ -127,14 +127,14 @@ export default function LandingPage() {
             </div>
             <h3 className="text-xl font-bold text-white mb-2">Emergency SOS & Grounded AI</h3>
             <p className="text-slate-400 text-sm leading-relaxed">
-              1-tap emergency safety trigger paired with a compassionate assistant grounded in application facts, strictly guarded against medical hallucination.
+              1-tap emergency safety trigger paired with a compassionate assistant grounded in application facts, told never to give a diagnosis or change a dose.
             </p>
           </div>
         </div>
       </main>
 
       <footer className="border-t border-slate-800 py-6 text-center text-xs text-slate-500">
-        CogniCare — AI-Powered Cognitive Health & Care Platform • WCAG 2.2 AA Aligned
+        CogniCare is a student project, not a medical device.
       </footer>
     </div>
   );

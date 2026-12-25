@@ -22,7 +22,6 @@ class MessageResponse(BaseModel):
     content_type: str
     tool_calls: Optional[Dict[str, Any]] = None
     active_model: Optional[str] = None
-    thinking_trace: Optional[str] = None
     attachment_url: Optional[str] = None
     attachment_name: Optional[str] = None
     attachment_type: Optional[str] = None
@@ -30,16 +29,9 @@ class MessageResponse(BaseModel):
     created_at: datetime
 
 
-class ApiKeyStatusResponse(BaseModel):
-    is_configured: bool
-    is_valid: bool
-    masked_key: Optional[str] = None
+class AssistantStatusResponse(BaseModel):
+    ai_connected: bool
     active_model: str
-    status_detail: str
-
-
-class ApiKeyConfigRequest(BaseModel):
-    api_key: str
 
 
 class ConversationResponse(BaseModel):

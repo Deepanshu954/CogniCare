@@ -11,8 +11,7 @@ from app.schemas.assistant import (
     MessageResponse,
     MemoryItemCreate,
     MemoryItemResponse,
-    ApiKeyStatusResponse,
-    ApiKeyConfigRequest,
+    AssistantStatusResponse,
 )
 from app.services.assistant_service import AssistantService
 
@@ -66,25 +65,13 @@ def send_assistant_message(
     )
 
 
-@router.get("/assistant/api-key", response_model=ApiKeyStatusResponse)
-def get_api_key_status(
+@router.get("/assistant/status", response_model=AssistantStatusResponse)
+def get_assistant_status(
     patient_id: str,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    service = AssistantService(db)
-    return service.get_api_key_status()
-
-
-@router.post("/assistant/api-key", response_model=ApiKeyStatusResponse)
-def configure_api_key(
-    patient_id: str,
-    data: ApiKeyConfigRequest,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-):
-    service = AssistantService(db)
-    return service.configure_api_key(data.api_key)
+    return AssistantService(db).get_status(patient_id, current_user)
 
 
 @router.get("/memory", response_model=List[MemoryItemResponse])

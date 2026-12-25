@@ -1,6 +1,6 @@
 import uuid
 from typing import List
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from sqlalchemy.orm import Session
 
 from app.repositories.patient_repository import PatientRepository
@@ -183,17 +183,26 @@ class PatientService:
             raise NotFoundException(message="Patient profile not found.")
 
         total_meds = self.db.query(Medication).filter(Medication.patient_id == patient_id, Medication.active == True).count()
-        today_reminders = self.db.query(Reminder).filter(Reminder.patient_id == patient_id).all()
+        day_start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0, tzinfo=None)
+        today_reminders = (
+            self.db.query(Reminder)
+            .filter(
+                Reminder.patient_id == patient_id,
+                Reminder.scheduled_for >= day_start,
+                Reminder.scheduled_for < day_start + timedelta(days=1),
+            )
+            .all()
+        )
         today_count = len(today_reminders)
         completed_count = sum(1 for r in today_reminders if r.status in ["ACKNOWLEDGED"])
-        adherence_pct = (completed_count / today_count * 100.0) if today_count > 0 else 100.0
+        adherence_pct = (completed_count / today_count * 100.0) if today_count > 0 else None
 
         open_alerts = self.db.query(Alert).filter(Alert.patient_id == patient_id, Alert.status.in_(["OPEN", "ESCALATED"])).count()
 
         status_str = "EXCELLENT"
         if open_alerts > 0:
             status_str = "CRITICAL_ALERT"
-        elif adherence_pct < 80.0:
+        elif adherence_pct is not None and adherence_pct < 80.0:
             status_str = "ATTENTION_NEEDED"
 
         name = patient.user.profile.display_name if patient.user and patient.user.profile else "Patient"
@@ -204,7 +213,7 @@ class PatientService:
             total_medications=total_meds,
             today_reminders_count=today_count,
             today_completed_reminders=completed_count,
-            adherence_percentage=round(adherence_pct, 1),
+            adherence_percentage=round(adherence_pct, 1) if adherence_pct is not None else None,
             open_alerts_count=open_alerts,
             status=status_str,
         )

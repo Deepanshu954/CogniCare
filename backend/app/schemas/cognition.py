@@ -75,12 +75,14 @@ class CognitiveTrendPoint(BaseModel):
 
 
 class CognitiveOverviewResponse(BaseModel):
-    current_composite_score: float
-    baseline_score: float
+    """Covers the last 30 days. None means that there are no sessions to calculate from."""
+
+    current_composite_score: Optional[float] = None
+    baseline_score: Optional[float] = None
     total_sessions_completed: int
-    recent_accuracy_rate: float
-    recent_avg_latency_ms: int
-    trend_direction: str  # STABLE, IMPROVING, VARIABLE, DECLINING
+    recent_accuracy_rate: Optional[float] = None
+    recent_avg_latency_ms: Optional[int] = None
+    trend_direction: Optional[str] = None  # STABLE, IMPROVING, VARIABLE
     category_scores: Dict[str, float]
 
 

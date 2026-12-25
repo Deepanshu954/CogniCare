@@ -4,7 +4,7 @@ import React from "react";
 import { CheckCircle, Clock } from "lucide-react";
 
 interface AdherenceGaugeProps {
-  percentage: number;
+  percentage: number | null; // null: nothing was due
   completed: number;
   total: number;
 }
@@ -16,12 +16,13 @@ export const AdherenceGauge: React.FC<AdherenceGaugeProps> = ({
 }) => {
   const radius = 42;
   const circumference = 2 * Math.PI * radius;
-  const strokeDashoffset = circumference - (percentage / 100) * circumference;
+  const filled = percentage ?? 0;
+  const strokeDashoffset = circumference - (filled / 100) * circumference;
 
   const colorClass =
-    percentage >= 85
+    filled >= 85
       ? "text-emerald-400 stroke-emerald-400"
-      : percentage >= 60
+      : filled >= 60
       ? "text-amber-400 stroke-amber-400"
       : "text-rose-400 stroke-rose-400";
 
@@ -50,7 +51,7 @@ export const AdherenceGauge: React.FC<AdherenceGaugeProps> = ({
           />
         </svg>
         <div className="absolute flex flex-col items-center justify-center text-center">
-          <span className="text-3xl font-black text-white">{Math.round(percentage)}%</span>
+          <span className="text-3xl font-black text-white">{percentage === null ? "–" : `${Math.round(percentage)}%`}</span>
           <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
             Adherence
           </span>

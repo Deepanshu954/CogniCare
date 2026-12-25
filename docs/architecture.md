@@ -1,13 +1,12 @@
 # CogniCare Architecture & Technical Design
 
-## 1. Architectural Principles
+## 1. Principles
 
-CogniCare was designed around four non-negotiable architectural mandates:
-
-1. **Accessibility-First Design**: Elderly individuals experiencing cognitive decline require ultra-large interaction affordances (72px+ touch targets), high contrast (WCAG AAA), multimodal feedback (voice speech synthesis and recognition), and zero cognitive load.
-2. **Deterministic Mathematical Evaluation**: Cognitive health measurements directly influence caregiver peace of mind and clinical conversations. All scoring calculations use mathematically reproducible formulas, never hallucinated by generative models.
-3. **Strict Healthcare Policy Guardrails**: The conversational AI assistant must remain a supportive, grounding companion. It must never masquerade as a doctor, offer clinical diagnoses, or adjust medication dosages.
-4. **Tenant Isolation & Security-in-Depth**: Strict relationship permissions ensure that only designated caregivers can inspect patient data, with OWASP Top 10 defenses at every layer.
+1. **Simple screens for older people.** Large buttons, one task at a time, and answers that can be read aloud.
+2. **Scores come from a formula.** No AI model calculates or changes a score.
+3. **The assistant is not a doctor.** It must not give a diagnosis or change a dose.
+4. **Caregivers only see patients they are linked to.** The server checks this on every request.
+5. **Missing data stays missing.** The app shows "–" and never a stand-in number.
 
 ---
 
@@ -56,7 +55,7 @@ flowchart TD
 
     subgraph Storage["Database & AI Services"]
         Y[("PostgreSQL 16 / SQLite")]
-        Z["Pluggable AI Provider"]
+        Z["Google Gemini (optional)"]
     end
 
     UI --> Middleware
@@ -69,14 +68,23 @@ flowchart TD
 
 ---
 
-## 3. Cognitive Assessment Scoring Formula
+## 3. How an exercise is scored
 
-To ensure consistency, each cognitive session is scored deterministically based on accuracy and reaction latency:
+```text
+speed        = max(0, 1 - average answer time in ms / 10000)
+completion   = min(1, number of answers / 4)
+difficulty   = 1 + 0.15 x (level - 1)
 
-$$\text{Composite Score} = \min\left(100.0, \max\left(0.0, \text{Accuracy} \times 0.70 + \text{Speed Bonus} \times 0.30\right)\right)$$
+score = (0.50 x accuracy + 0.30 x speed + 0.20 x completion) x difficulty x 100
+```
 
-Where:
-- $\text{Accuracy} = \frac{\text{Correct Answers}}{\text{Total Questions}} \times 100.0$
-- $\text{Speed Bonus} = \max\left(0.0, 100.0 - \frac{\text{Latency (ms)} - \text{Expected Time}}{50.0}\right)$
+The result is limited to 10-100. The code is in `CognitionService.complete_session`.
+The weights have not been tested in a medical study.
 
-Baseline scores are tracked across a rolling 30-day window to calculate drift signals.
+![How a session becomes a score](images/cognitive-scoring.png)
+
+## 4. Reminder states
+
+![States of a reminder](images/reminder-states.png)
+
+The diagram also shows the planned step "missed, then escalated". That step is not built yet.

@@ -1,7 +1,7 @@
 import json
-import os
+import secrets
 from typing import List, Optional, Union
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -12,7 +12,7 @@ class Settings(BaseSettings):
     API_V1_PREFIX: str = "/api/v1"
     
     # Security & Tokens
-    SECRET_KEY: str = "cognicare-super-secure-production-ready-secret-key-32-chars-min"
+    SECRET_KEY: str = ""  # signs the logins
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24  # 24 hours for dev ease
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
@@ -48,12 +48,21 @@ class Settings(BaseSettings):
 
     # AI & Speech Providers
     GEMINI_API_KEY: Optional[str] = None
-    GEMINI_LIVE_MODEL: str = "gemini-2.0-flash"
-    GEMINI_EXTENDED_MODEL: str = "gemini-2.0-flash-thinking-exp"
+    # "latest" always points to a current model; fixed versions get switched off after a while.
+    GEMINI_LIVE_MODEL: str = "gemini-flash-latest"
+    GEMINI_EXTENDED_MODEL: str = "gemini-flash-latest"
     
-    OPENAI_API_KEY: Optional[str] = None
-    AI_MODEL: str = "gpt-4o-mini"
-    USE_MOCK_AI: bool = False  # Enabled live AI with graceful resilient fallback
+    USE_MOCK_AI: bool = False
+
+    @model_validator(mode="after")
+    def check_secret_key(self):
+        """Anyone who knows the key can log in as anyone, so there is no default in the code."""
+        if len(self.SECRET_KEY) >= 32:
+            return self
+        if self.APP_ENV == "production":
+            raise ValueError("SECRET_KEY must be set to at least 32 random characters in production")
+        self.SECRET_KEY = secrets.token_urlsafe(48)  # logins end when the server restarts
+        return self
 
     model_config = SettingsConfigDict(
         env_file=".env",

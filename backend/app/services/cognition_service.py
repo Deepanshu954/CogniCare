@@ -18,6 +18,17 @@ from app.schemas.cognition import (
 )
 from app.core.exceptions import NotFoundException, ForbiddenException, BadRequestException
 
+BASELINE_DAYS = 30
+MIN_SESSIONS_FOR_TREND = 5
+
+
+def _average(values: List[float]) -> Optional[float]:
+    return sum(values) / len(values) if values else None
+
+
+def _rounded(value: Optional[float]) -> Optional[float]:
+    return round(value, 1) if value is not None else None
+
 
 class CognitionService:
     def __init__(self, db: Session):
@@ -149,114 +160,90 @@ class CognitionService:
         )
         return resp
 
+    def _recent_sessions(self, patient_id: str) -> List[ActivitySession]:
+        """Finished sessions of the last 30 days, newest first."""
+        since = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=BASELINE_DAYS)
+        return (
+            self.db.query(ActivitySession)
+            .filter(
+                ActivitySession.patient_id == patient_id,
+                ActivitySession.status == "COMPLETED",
+                ActivitySession.started_at >= since,
+            )
+            .order_by(ActivitySession.started_at.desc())
+            .all()
+        )
+
+    @staticmethod
+    def _latest_against_earlier(sessions: List[ActivitySession]) -> Optional[float]:
+        """Average of the last three sessions divided by the average of the earlier ones."""
+        if len(sessions) < MIN_SESSIONS_FOR_TREND:
+            return None
+        earlier = _average([s.total_score for s in sessions[3:]])
+        return _average([s.total_score for s in sessions[:3]]) / earlier if earlier else None
+
     def _evaluate_baseline_and_signals(self, patient_id: str):
-        sessions = self.repo.list_patient_sessions(patient_id)
-        completed = [s for s in sessions if s.status == "COMPLETED"]
-        if not completed:
+        sessions = self._recent_sessions(patient_id)
+        if not sessions:
             return
 
-        recent = completed[:10]
-        avg_score = sum(s.total_score for s in recent) / len(recent)
+        baseline = _average([s.total_score for s in sessions])
+        self.repo.set_baseline(patient_id, "OVERALL_SCORE", baseline, len(sessions))
 
-        baseline = self.repo.get_baseline(patient_id, "OVERALL_SCORE")
-        if not baseline:
-            self.repo.set_baseline(patient_id, "OVERALL_SCORE", avg_score, len(recent))
-        elif len(completed) >= 5:
-            # Check for sudden decline or spike in latency
-            last_3 = completed[:3]
-            if len(last_3) >= 3:
-                last_3_avg = sum(s.total_score for s in last_3) / 3.0
-                if last_3_avg < baseline.baseline_value * 0.75:
-                    self.repo.create_signal(
-                        patient_id=patient_id,
-                        signal_type="PERFORMANCE_VARIATION",
-                        severity="ATTENTION",
-                        description="Mild dip observed across recent 3 cognitive exercises compared to historical personal baseline.",
-                        evidence={
-                            "baseline_score": baseline.baseline_value,
-                            "recent_score": round(last_3_avg, 1),
-                            "window_sessions": 3,
-                        },
-                    )
+        ratio = self._latest_against_earlier(sessions)
+        if ratio is not None and ratio < 0.75:
+            self.repo.create_signal(
+                patient_id=patient_id,
+                signal_type="PERFORMANCE_VARIATION",
+                severity="ATTENTION",
+                description="The last three exercises scored clearly lower than the earlier ones.",
+                evidence={
+                    "earlier_score": round(_average([s.total_score for s in sessions[3:]]), 1),
+                    "recent_score": round(_average([s.total_score for s in sessions[:3]]), 1),
+                    "window_sessions": 3,
+                },
+            )
 
     def get_overview(self, patient_id: str, current_user: User) -> CognitiveOverviewResponse:
         self._check_access(current_user, patient_id, write=False)
-        sessions = self.repo.list_patient_sessions(patient_id)
-        completed = [s for s in sessions if s.status == "COMPLETED"]
+        sessions = self._recent_sessions(patient_id)
+        latest = sessions[:5]
 
-        baseline = self.repo.get_baseline(patient_id, "OVERALL_SCORE")
-        base_val = baseline.baseline_value if baseline else 82.5
+        by_category: Dict[str, List[float]] = {}
+        for s in sessions:
+            by_category.setdefault(s.activity.category, []).append(s.total_score)
 
-        if completed:
-            recent_score = sum(s.total_score for s in completed[:5]) / min(len(completed), 5)
-            recent_accuracy = sum(s.accuracy_rate for s in completed[:5]) / min(len(completed), 5)
-            recent_latency = int(sum(s.avg_response_time_ms for s in completed[:5]) / min(len(completed), 5))
-            total_count = len(completed)
+        ratio = self._latest_against_earlier(sessions)
+        direction = None
+        if ratio is not None:
+            direction = "IMPROVING" if ratio > 1.05 else "VARIABLE" if ratio < 0.90 else "STABLE"
 
-            direction = "STABLE"
-            if recent_score > base_val * 1.05:
-                direction = "IMPROVING"
-            elif recent_score < base_val * 0.90:
-                direction = "VARIABLE"
-        else:
-            recent_score = base_val
-            recent_accuracy = 85.0
-            recent_latency = 1850
-            total_count = 0
-            direction = "STABLE"
-
+        latency = _average([s.avg_response_time_ms for s in latest])
         return CognitiveOverviewResponse(
-            current_composite_score=round(recent_score, 1),
-            baseline_score=round(base_val, 1),
-            total_sessions_completed=total_count,
-            recent_accuracy_rate=round(recent_accuracy, 1),
-            recent_avg_latency_ms=recent_latency,
+            current_composite_score=_rounded(_average([s.total_score for s in latest])),
+            baseline_score=_rounded(_average([s.total_score for s in sessions])),
+            total_sessions_completed=len(sessions),
+            recent_accuracy_rate=_rounded(_average([s.accuracy_rate for s in latest])),
+            recent_avg_latency_ms=int(latency) if latency is not None else None,
             trend_direction=direction,
-            category_scores={
-                "Memory Recall": round(recent_score * 0.98, 1),
-                "Working Memory": round(recent_score * 0.95, 1),
-                "Attention & Reaction": round(recent_score * 1.02, 1),
-                "Orientation & Spatial": round(recent_score * 1.00, 1),
-            },
+            category_scores={name: round(_average(scores), 1) for name, scores in sorted(by_category.items())},
         )
 
     def get_trends(self, patient_id: str, current_user: User) -> List[CognitiveTrendPoint]:
+        """The newest 14 sessions, oldest first."""
         self._check_access(current_user, patient_id, write=False)
-        sessions = self.repo.list_patient_sessions(patient_id)
-        completed = [s for s in sessions if s.status == "COMPLETED"]
-        baseline = self.repo.get_baseline(patient_id, "OVERALL_SCORE")
-        base_val = baseline.baseline_value if baseline else 82.0
-
-        if not completed:
-            # Generate past 7 days points based on baseline
-            points = []
-            today = datetime.now(timezone.utc).date()
-            for i in range(6, -1, -1):
-                d = today - timedelta(days=i)
-                points.append(
-                    CognitiveTrendPoint(
-                        date=d.strftime("%b %d"),
-                        score=round(base_val, 1),
-                        accuracy=85.0,
-                        avg_latency_ms=1800,
-                        baseline_score=round(base_val, 1),
-                    )
-                )
-            return points
-
-        points = []
-        for s in reversed(completed[-14:]):
-            dt_str = s.started_at.strftime("%b %d")
-            points.append(
-                CognitiveTrendPoint(
-                    date=dt_str,
-                    score=s.total_score,
-                    accuracy=s.accuracy_rate,
-                    avg_latency_ms=s.avg_response_time_ms,
-                    baseline_score=round(base_val, 1),
-                )
+        sessions = self._recent_sessions(patient_id)
+        baseline = _rounded(_average([s.total_score for s in sessions]))
+        return [
+            CognitiveTrendPoint(
+                date=s.started_at.strftime("%b %d"),
+                score=s.total_score,
+                accuracy=s.accuracy_rate,
+                avg_latency_ms=s.avg_response_time_ms,
+                baseline_score=baseline,
             )
-        return points
+            for s in reversed(sessions[:14])
+        ]
 
     def get_signals(self, patient_id: str, current_user: User) -> List[SupportSignalResponse]:
         self._check_access(current_user, patient_id, write=False)

@@ -1,5 +1,5 @@
 from typing import List, Optional, Dict, Any
-from datetime import datetime, timezone, timedelta
+from datetime import date, datetime, timedelta, timezone
 from sqlalchemy.orm import Session
 
 from app.models.report import Report
@@ -10,6 +10,47 @@ from app.models.user import User
 from app.repositories.patient_repository import PatientRepository
 from app.schemas.report import ReportResponse, ReportMetricsSnapshot
 from app.core.exceptions import NotFoundException, ForbiddenException
+
+
+def _average(values: List[Any]) -> Optional[float]:
+    known = [v for v in values if v is not None]
+    return round(sum(known) / len(known), 1) if known else None
+
+
+def _summary_text(name: str, start: date, end: date, metrics: Dict[str, Any]) -> str:
+    """Plain sentences built from the numbers. No AI model is involved."""
+    if metrics["total_reminders_scheduled"]:
+        care = (
+            f"{metrics['reminders_acknowledged']} of {metrics['total_reminders_scheduled']} reminders "
+            f"were confirmed ({metrics['adherence_percentage']}%)."
+        )
+    else:
+        care = "No reminders were due."
+
+    if metrics["cognitive_sessions_completed"]:
+        exercises = (
+            f"{metrics['cognitive_sessions_completed']} finished, average score "
+            f"{metrics['cognitive_composite_score']}/100, accuracy {metrics['average_accuracy_percentage']}%, "
+            f"average answer time {metrics['average_latency_ms']} ms."
+        )
+    else:
+        exercises = "None were finished."
+
+    if metrics["alerts_triggered_count"]:
+        safety = (
+            f"{metrics['alerts_triggered_count']} alert(s), {metrics['sos_events_count']} from the SOS button, "
+            f"{metrics['alerts_unresolved_count']} still open."
+        )
+    else:
+        safety = "No alerts."
+
+    return (
+        f"Weekly summary for {name}, {start.strftime('%B %d, %Y')} to {end.strftime('%B %d, %Y')}\n\n"
+        f"Reminders: {care}\n"
+        f"Exercises: {exercises}\n"
+        f"Safety: {safety}\n\n"
+        "Note: this report does not constitute a clinical diagnosis."
+    )
 
 
 class ReportService:
@@ -43,56 +84,44 @@ class ReportService:
         patient = self.patient_repo.get_by_id(patient_id)
         name = patient.user.profile.display_name if patient and patient.user and patient.user.profile else "Patient"
 
-        today = datetime.now(timezone.utc).date()
-        start_date = today - timedelta(days=7)
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
+        start = now - timedelta(days=7)
+        start_date, today = start.date(), now.date()
 
-        # 1. Deterministic Metrics Calculation
-        reminders = self.db.query(Reminder).filter(Reminder.patient_id == patient_id).all()
-        total_rem = len(reminders)
-        ack_rem = sum(1 for r in reminders if r.status == "ACKNOWLEDGED")
-        adherence_pct = round((ack_rem / total_rem * 100.0) if total_rem > 0 else 100.0, 1)
-
-        sessions = (
-            self.db.query(ActivitySession)
-            .filter(ActivitySession.patient_id == patient_id, ActivitySession.status == "COMPLETED")
+        reminders = (
+            self.db.query(Reminder)
+            .filter(Reminder.patient_id == patient_id, Reminder.scheduled_for >= start, Reminder.scheduled_for <= now)
             .all()
         )
-        sess_count = len(sessions)
-        avg_score = round(sum(s.total_score for s in sessions) / sess_count if sess_count > 0 else 80.0, 1)
-        avg_acc = round(sum(s.accuracy_rate for s in sessions) / sess_count if sess_count > 0 else 85.0, 1)
-        avg_lat = int(sum(s.avg_response_time_ms for s in sessions) / sess_count if sess_count > 0 else 1750)
-
-        alerts = self.db.query(Alert).filter(Alert.patient_id == patient_id).all()
-        alerts_count = len(alerts)
-        sos_count = sum(1 for a in alerts if a.alert_type == "SOS")
-
-        metrics: Dict[str, Any] = {
-            "adherence_percentage": adherence_pct,
-            "total_reminders_scheduled": total_rem,
-            "reminders_acknowledged": ack_rem,
-            "cognitive_composite_score": avg_score,
-            "cognitive_sessions_completed": sess_count,
-            "average_accuracy_percentage": avg_acc,
-            "average_latency_ms": avg_lat,
-            "alerts_triggered_count": alerts_count,
-            "sos_events_count": sos_count,
-        }
-
-        # 2. Generative Compassionate AI Narrative
-        narrative = (
-            f"### Weekly Care & Cognitive Summary for {name}\n"
-            f"**Reporting Period:** {start_date.strftime('%B %d, %Y')} – {today.strftime('%B %d, %Y')}\n\n"
-            f"**Care & Routine Adherence:**\n"
-            f"{name} achieved an impressive **{adherence_pct}% routine and medication adherence rate** this week "
-            f"with {ack_rem} of {total_rem} scheduled care events completed on time. Consistency in daily routines remained steady.\n\n"
-            f"**Cognitive Engagement:**\n"
-            f"Completed **{sess_count} cognitive stimulation sessions** with an average composite score of **{avg_score}/100** "
-            f"and an accuracy rate of **{avg_acc}%**. Reaction speed was consistent with the historical baseline at ~{avg_lat}ms.\n\n"
-            f"**Safety & Escalation Status:**\n"
-            f"Total safety alerts recorded: {alerts_count} (including {sos_count} SOS triggers). "
-            f"{'All alerts have been reviewed by caregiver.' if alerts_count > 0 else 'No safety incidents or emergency triggers occurred.'}\n\n"
-            f"> *Note: CogniCare summaries provide caregiver decision-support and routine visibility only. This report does not constitute a clinical or dementia diagnosis.*"
+        sessions = (
+            self.db.query(ActivitySession)
+            .filter(
+                ActivitySession.patient_id == patient_id,
+                ActivitySession.status == "COMPLETED",
+                ActivitySession.completed_at >= start,
+            )
+            .all()
         )
+        alerts = self.db.query(Alert).filter(Alert.patient_id == patient_id, Alert.created_at >= start).all()
+
+        done = sum(1 for r in reminders if r.status == "ACKNOWLEDGED")
+        unresolved = sum(1 for a in alerts if a.status in ("OPEN", "ESCALATED"))
+        latency = _average([s.avg_response_time_ms for s in sessions])
+
+        # None means "nothing was recorded". A made-up number would look like a real result.
+        metrics: Dict[str, Any] = {
+            "adherence_percentage": round(done / len(reminders) * 100.0, 1) if reminders else None,
+            "total_reminders_scheduled": len(reminders),
+            "reminders_acknowledged": done,
+            "cognitive_composite_score": _average([s.total_score for s in sessions]),
+            "cognitive_sessions_completed": len(sessions),
+            "average_accuracy_percentage": _average([s.accuracy_rate for s in sessions]),
+            "average_latency_ms": int(latency) if latency is not None else None,
+            "alerts_triggered_count": len(alerts),
+            "alerts_unresolved_count": unresolved,
+            "sos_events_count": sum(1 for a in alerts if a.alert_type == "SOS"),
+        }
+        narrative = _summary_text(name, start_date, today, metrics)
 
         report = Report(
             patient_id=patient_id,

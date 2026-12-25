@@ -6,7 +6,6 @@ from app.repositories.care_repository import CareRepository
 from app.repositories.patient_repository import PatientRepository
 from app.models.user import User
 from app.models.care import Medication, Routine, Reminder
-from app.models.safety import Alert, AlertEvent
 from app.schemas.care import (
     MedicationCreate,
     MedicationUpdate,
@@ -252,37 +251,6 @@ class CareService:
         self.db.commit()
         self.db.refresh(reminder)
         return ReminderResponse.model_validate(reminder)
-
-    def trigger_escalation_for_missed(self, patient_id: str, reminder_id: str) -> Alert:
-        """Escalates a missed critical reminder into an open alert."""
-        reminder = self.repo.get_reminder(reminder_id)
-        if not reminder or reminder.patient_id != patient_id:
-            raise NotFoundException(message="Reminder not found.")
-
-        reminder.status = "ESCALATED"
-        self.repo.record_reminder_event(reminder=reminder, event_type="ESCALATED", metadata={"reason": "Overdue threshold reached"})
-
-        # Create alert
-        alert = Alert(
-            patient_id=patient_id,
-            alert_type="MISSED_MEDICATION" if reminder.source_type == "MEDICATION" else "INACTIVITY",
-            severity="CRITICAL" if reminder.priority == "CRITICAL" else "HIGH",
-            status="OPEN",
-            summary=f"Missed Care Event: {reminder.title}",
-            details={"reminder_id": reminder.id, "scheduled_for": reminder.scheduled_for.isoformat()},
-        )
-        self.db.add(alert)
-        self.db.flush()
-
-        event = AlertEvent(
-            alert_id=alert.id,
-            event_type="CREATED",
-            note="Escalated automatically by system reminder scheduler.",
-        )
-        self.db.add(event)
-        self.db.commit()
-        self.db.refresh(alert)
-        return alert
 
     def _to_medication_response(self, med: Medication) -> MedicationResponse:
         return MedicationResponse(

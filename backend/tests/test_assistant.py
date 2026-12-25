@@ -109,11 +109,7 @@ def test_ai_assistant_grounding_and_safety_guardrails(client):
     attach_reply = attach_res.json()["content"]
     assert "prescription" in attach_reply.lower() or "donepezil" in attach_reply.lower() or "medical" in attach_reply.lower()
 
-    # 10. API Key Status & Configuration Endpoint
-    key_status_res = client.get(
-        f"/api/v1/patients/{patient_id}/assistant/api-key",
-        headers=auth_header,
-    )
-    assert key_status_res.status_code == 200
-    assert "is_configured" in key_status_res.json()
-    assert "active_model" in key_status_res.json()
+    # 10. Without a key, the app says that no AI is connected
+    status_res = client.get(f"/api/v1/patients/{patient_id}/assistant/status", headers=auth_header)
+    assert status_res.status_code == 200
+    assert status_res.json() == {"ai_connected": False, "active_model": "Offline replies (no AI)"}

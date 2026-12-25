@@ -5,6 +5,24 @@ All notable changes to the **CogniCare** project will be documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Security
+- Nobody can register as `ADMIN` or `REVIEWER` any more. Admins can read every patient's records.
+- The signing key has no default in the code. In production the server does not start without one.
+- Users can no longer replace the server's Gemini key.
+
+### Fixed
+- The weekly report covers the last seven days and shows missing data as missing, not as good results.
+- Averages, the trend and the scores by exercise type are calculated from real sessions. Before, the type scores were the overall score times a fixed factor, and an empty history showed an invented week.
+- The chart shows the newest 14 sessions, not the oldest.
+- The dashboard says when data could not be loaded. Before, it showed "All Systems Normal".
+- Offline answers no longer claim things the app cannot know, such as where the person is or whether a pill was taken.
+- The assistant uses `gemini-flash-latest`. The old model names have been switched off by Google.
+
+### Removed
+- Coursework files, tool notes, the unused OpenAI option and unused escalation code.
+
 ## [1.1.0] - 2026-10-06
 
 ### Added

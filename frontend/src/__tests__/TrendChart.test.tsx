@@ -20,7 +20,7 @@ describe("TrendChart Component", () => {
   it("renders empty state message when data is empty", () => {
     render(<TrendChart data={[]} />);
     expect(
-      screen.getByText("No longitudinal data points available yet.")
+      screen.getByText("No exercises in the last 30 days.")
     ).toBeDefined();
   });
 

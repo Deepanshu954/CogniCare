@@ -152,7 +152,7 @@ export default function CaregiverReportsPage() {
                     Week of {r.period_start}
                   </span>
                   <span className="text-[11px] text-slate-400 block mt-0.5">
-                    Adherence: {r.metrics_snapshot?.adherence_percentage || 100}%
+                    Reminders confirmed: {r.metrics_snapshot?.adherence_percentage != null ? `${r.metrics_snapshot.adherence_percentage}%` : "–"}
                   </span>
                 </button>
               ))}

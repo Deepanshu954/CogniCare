@@ -11,11 +11,15 @@ interface PatientHeaderProps {
 
 export const PatientHeader: React.FC<PatientHeaderProps> = ({ patient, summary }) => {
   const name = patient?.display_name || summary?.display_name || "Patient";
-  const status = summary?.status || "EXCELLENT";
 
   const statusConfig = {
+    UNKNOWN: {
+      label: "No data",
+      color: "bg-slate-500/20 text-slate-300 border-slate-500/30",
+      icon: <AlertCircle className="w-4 h-4 text-slate-300" />,
+    },
     EXCELLENT: {
-      label: "All Systems Normal",
+      label: "No open alerts",
       color: "bg-emerald-500/20 text-emerald-400 border-emerald-500/30",
       icon: <ShieldCheck className="w-4 h-4 text-emerald-400" />,
     },
@@ -29,7 +33,7 @@ export const PatientHeader: React.FC<PatientHeaderProps> = ({ patient, summary }
       color: "bg-rose-500/20 text-rose-400 border-rose-500/30",
       icon: <AlertCircle className="w-4 h-4 text-rose-400" />,
     },
-  }[status];
+  }[summary?.status ?? "UNKNOWN"];
 
   return (
     <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6 mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-md">
@@ -48,7 +52,7 @@ export const PatientHeader: React.FC<PatientHeaderProps> = ({ patient, summary }
             </span>
           </div>
           <p className="text-sm text-slate-400 mt-1">
-            Active Care Monitoring • Emergency Contacts On File: {patient?.emergency_contacts?.length || 2}
+            Emergency contacts: {patient?.emergency_contacts?.length ?? 0}
           </p>
         </div>
       </div>
@@ -57,19 +61,19 @@ export const PatientHeader: React.FC<PatientHeaderProps> = ({ patient, summary }
         <div>
           <span className="block text-slate-400 text-xs">Today&apos;s Adherence</span>
           <span className="text-xl font-bold text-white">
-            {summary ? `${summary.adherence_percentage}%` : "100%"}
+            {summary?.adherence_percentage != null ? `${summary.adherence_percentage}%` : "–"}
           </span>
         </div>
         <div>
           <span className="block text-slate-400 text-xs">Active Prescriptions</span>
           <span className="text-xl font-bold text-indigo-400">
-            {summary?.total_medications || 3}
+            {summary?.total_medications ?? "–"}
           </span>
         </div>
         <div>
           <span className="block text-slate-400 text-xs">Open Alerts</span>
           <span className={`text-xl font-bold ${summary?.open_alerts_count ? "text-rose-400" : "text-emerald-400"}`}>
-            {summary?.open_alerts_count || 0}
+            {summary?.open_alerts_count ?? "–"}
           </span>
         </div>
       </div>

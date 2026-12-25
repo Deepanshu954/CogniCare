@@ -132,17 +132,16 @@ def build_system_prompt(
     mode_instruction = ""
     if mode == "extended":
         mode_instruction = """
-=== MODE: GEMINI 3.8 LIVE EXTENDED THINKING ===
-You are operating in Extended Thinking mode.
+=== MODE: DETAILED ===
+Give a more detailed answer.
 1. Perform deep reasoning on the patient's physical state, emotional comfort, and cognitive trends.
 2. Cross-reference their recent medication adherence with their scheduled routine.
 3. Formulate empathetic, reassuring responses tailored to their specific historical cognitive baseline.
-4. Provide structured, transparent thought steps before producing your final compassionate response.
 """
     else:
         mode_instruction = """
-=== MODE: GEMINI 3.8 LIVE CONVERSATIONAL ===
-You are operating in Live Conversational mode.
+=== MODE: SHORT ===
+Give a short, spoken-style answer.
 1. Keep replies conversational, warm, concise (2-4 sentences max), and easy to read or listen to aloud.
 2. Directly answer their immediate concern (e.g. medications, daily tasks, orientation).
 3. Offer comfort and one clear next step.
